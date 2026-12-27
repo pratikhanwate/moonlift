@@ -13,12 +13,22 @@ html,body{margin:0;height:100%;background:#070818;overflow:hidden;touch-action:n
 canvas{display:block}
 #install{position:fixed;top:10px;left:10px;max-width:min(60vw,320px);font:bold 14px "Trebuchet MS",sans-serif;color:#231a05;background:#ffd166;border:0;border-radius:18px;padding:9px 14px;cursor:pointer}
 #install[hidden]{display:none}
+#rotate{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center;background:#070818f5;color:#f6efd2;font:16px "Trebuchet MS",sans-serif}
+#rotate[hidden],#rotate button[hidden]{display:none}
+#rotate .phone{width:54px;height:96px;border:4px solid #ffd166;border-radius:10px;animation:turn 2.4s ease-in-out infinite}
+@keyframes turn{0%,25%{transform:rotate(0)}60%,100%{transform:rotate(-90deg)}}
+@media (prefers-reduced-motion:reduce){#rotate .phone{animation:none;transform:rotate(-90deg)}}
+#rotate b{font-size:24px}
+#rotate button{font:bold 17px "Trebuchet MS",sans-serif;border-radius:22px;padding:12px 22px;cursor:pointer;background:transparent;color:#cdeeff;border:1.5px solid #ffffff66;min-width:220px}
+#rotate button.main{background:#ffd166;color:#231a05;border-color:#ffd166}
 @media (max-width:420px),(max-height:420px){#install{font-size:12px;padding:5px 9px;top:4px;left:4px}}
 </style>
 </head>
 <body>
 <canvas id="c"></canvas>
 <button id="install" type="button" hidden>⬇ Install app</button>
+<div id="rotate" hidden><div class="phone"></div><b>Turn your phone sideways</b><span>for a much bigger playground</span>
+<button type="button" class="main" id="goWide">Play sideways</button><button type="button" id="stayTall">Stay upright</button></div>
 <script>
 (()=>{
 const cv=document.getElementById('c'),ctx=cv.getContext('2d');
@@ -1030,6 +1040,20 @@ if(location.protocol.startsWith('http')&&self.origin!=='null'){
   for(const [rel,href] of [['manifest','manifest.webmanifest'],['apple-touch-icon','apple-touch-icon.png'],['icon','icon-192.png']]){const l=document.createElement('link');l.rel=rel;l.href=href;document.head.appendChild(l);}
   if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 }
+// ---------- sideways play on phones ----------
+const rotateBox=document.getElementById('rotate'),goWide=document.getElementById('goWide');
+const phone=()=>matchMedia('(pointer: coarse)').matches&&Math.min(innerWidth,innerHeight)<600;
+let stayTall=false;
+// only Android browsers can turn the game themselves; iPhones need the player to turn the phone
+goWide.hidden=!(document.documentElement.requestFullscreen&&screen.orientation&&screen.orientation.lock);
+goWide.addEventListener('click',()=>{goWide.blur();document.documentElement.requestFullscreen().then(()=>screen.orientation.lock('landscape')).catch(()=>{goWide.hidden=true;});});
+document.getElementById('stayTall').addEventListener('click',()=>{stayTall=true;});
+// shown once a game is running upright; the game waits underneath
+(function watchTilt(){
+  const show=!stayTall&&innerHeight>innerWidth&&phone()&&['play','level','busted','paused'].includes(state);
+  if(show&&state!=='paused'){state='paused';for(const k in keys)keys[k]=false;pointers.clear();syncAudio();}
+  rotateBox.hidden=!show;requestAnimationFrame(watchTilt);
+})();
 window.__game={get state(){return state},get score(){return G.score},get banked(){return G.banked},get carried(){return G.carried},get susp(){return Math.round(G.susp)},
   get player(){return {x:Math.round(G.p.x),y:Math.round(G.p.y),ground:G.p.ground,seen:G.p.seen,hidden:G.p.hidden}},get time(){return +G.t.toFixed(1)},get shards(){return G.shards.length},get stash(){return G.stash&&{x:Math.round(G.stash.x),y:G.stash.y}},
   get level(){return level},get lives(){return G.lives},get boss(){return G.boss&&G.boss.hp},get stars(){return save.stars.map(bits)},get coins(){return save.coins},get difficulty(){return save.diff},get bombs(){return G.bombs},get cover(){return +G.cover.toFixed(1)},get dark(){return G.lights.map(l=>+Math.max(0,l.blind||0).toFixed(1))},
