@@ -7,7 +7,7 @@
 <meta name="theme-color" content="#070818">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Moonlift">
-<meta name="description" content="Steal the moon across nine cities: grab the glowing pieces and drop them in your getaway sack. Pick Easy, Normal or Hard, use your 3 lives well, and spend the coins you earn on upgrades you keep. Win up to 3 stars on each level, then beat the police helicopters. Endless mode keeps going until you are caught. Arrows or A and D run, Space jumps, Down or X crouches behind chimneys to hide, and B throws a soot bomb at a searchlight. Deliver 2 pieces at once for 3 seconds of cover, or 3 to earn a bomb too. A fuller sack gets you spotted faster.">
+<meta name="description" content="Steal the moon across fourteen cities: grab the glowing pieces and drop them in your getaway sack. Pick Easy, Normal or Hard, use your 3 lives well, and spend the coins you earn on upgrades you keep. Win up to 3 stars on each level, then beat the police helicopters. Endless mode keeps going until you are caught. Arrows or A and D run, Space jumps, Down or X crouches behind chimneys to hide, and B throws a soot bomb at a searchlight. Deliver 2 pieces at once for 3 seconds of cover, or 3 to earn a bomb too. A fuller sack gets you spotted faster.">
 <style>
 html,body{margin:0;height:100%;background:#070818;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
 canvas{display:block}
@@ -136,13 +136,13 @@ const SHOP=[
   {id:'jump',name:'Double jump',desc:'Jump again in the air',cost:[300],stars:[6]},
   {id:'life',name:'Extra life',desc:'4 lives in every game',cost:[500],stars:[12]},
 ];
-const save={coins:0,reach:1,start:1,diff:'easy',up:{},best:{},stars:[0,0,0,0,0,0,0,0,0],boss:0,boss2:0,boss3:0,endless:0};
+const save={coins:0,reach:1,start:1,diff:'easy',up:{},best:{},stars:[0,0,0,0,0,0,0,0,0,0,0,0,0,0],boss:0,boss2:0,boss3:0,boss4:0,endless:0};
 let canSave=true;
 const whole=(v,lo,hi)=>Number.isFinite(+v)?Math.min(hi,Math.max(lo,Math.floor(+v))):lo;
 try{
   const d=JSON.parse(localStorage.getItem('moonlift_save')||'null')||{best:{normal:localStorage.getItem('moonlift_best')}};
-  save.coins=whole(d.coins,0,999999);save.boss=whole(d.boss,0,1);save.boss2=whole(d.boss2,0,1);save.endless=whole(d.endless,0,999999);save.boss3=whole(d.boss3,0,1);save.reach=Math.max(whole(d.reach,1,9),save.boss2?7:save.boss?4:1);save.start=whole(d.start,1,save.reach);
-  if(save.boss2&&whole(d.reach,1,9)<7)save.start=7; /* finished the old ending: begin with the new levels */if(DIFFS[d.diff])save.diff=d.diff;
+  save.coins=whole(d.coins,0,999999);save.boss=whole(d.boss,0,1);save.boss2=whole(d.boss2,0,1);save.endless=whole(d.endless,0,999999);save.boss3=whole(d.boss3,0,1);save.boss4=whole(d.boss4,0,1);save.reach=Math.max(whole(d.reach,1,14),save.boss3?10:save.boss2?7:save.boss?4:1);save.start=whole(d.start,1,save.reach);
+  if(save.boss3&&whole(d.reach,1,14)<10)save.start=10;else if(save.boss2&&whole(d.reach,1,14)<7)save.start=7; /* finished an old ending: begin with the new levels */if(DIFFS[d.diff])save.diff=d.diff;
   for(const i of SHOP)save.up[i.id]=whole(d.up&&d.up[i.id],0,i.cost.length);
   save.stars=save.stars.map((_,i)=>whole(d.stars&&d.stars[i],0,7));
   for(const k of DKEYS)save.best[k]=whole(d.best&&d.best[k],0,9999999);
@@ -152,30 +152,43 @@ const bits=m=>(m&1)+(m>>1&1)+(m>>2&1),GOLD='#ffd166',DIM='#6b7196';
 // coloured pieces of text: gold for earned stars, grey for missed ones
 const starBits=m=>[1,2,4].map(b=>['★ ',m&b?GOLD:DIM]);
 function drawBits(list,cx,y){let x=cx-list.reduce((a,b)=>a+ctx.measureText(b[0]).width,0)/2;ctx.textAlign='left';for(const [t,c] of list){ctx.fillStyle=c;ctx.fillText(t,x,y);x+=ctx.measureText(t).width;}ctx.textAlign='center';}
-const totalStars=()=>save.stars.reduce((a,m)=>a+bits(m),0)+save.boss+save.boss2+save.boss3,ALLSTARS=30,maxLives=()=>3+up('life');
+const totalStars=()=>save.stars.reduce((a,m)=>a+bits(m),0)+save.boss+save.boss2+save.boss3+save.boss4,ALLSTARS=46,maxLives=()=>3+up('life');
 function persist(){try{localStorage.setItem('moonlift_save',JSON.stringify(save));}catch(e){canSave=false;}}
 persist();
 const diff=()=>DIFFS[save.diff],up=id=>save.up[id]||0,maxBombs=()=>2+up('bomb'),best=()=>save.best[save.diff]||0;
 
 // ---------- world ----------
 // a new level starts every 10 delivered shards; gap and step limits keep every jump possible
+// has: the dangers of a level, any mix of wind, ice, drones, lasers, guards and storm (lightning)
+// pace: how much faster its drones, guards and lightning are
 const LEVELS=[
   {name:'Old Town',fast:75,note:'',gap:[50,80],step:75,sky:['#0d1140','#232a66','#3a3270'],far:'#1a1d4a',body:'#10132e',roof:'#2b3270',win:'255,205,110',chim:['#4d58ac','#8f9bee','#363f85']},
   {name:'Neon City',fast:90,note:'New rooftops with wider gaps',gap:[80,112],step:60,sky:['#1b0b3f','#5a1d78','#b83a82'],far:'#3d1766',body:'#1a0c33',roof:'#a044cf',win:'120,230,255',chim:['#7d48b5','#ff9acb','#58308a']},
-  {name:'Storm Night',fast:90,note:'The wind pushes you when you jump',gap:[80,112],step:60,sky:['#061719','#12383a','#2f6156'],far:'#0e2c2e',body:'#081619',roof:'#3f7f79',win:'255,215,130',chim:['#43837f','#93dace','#2c5f5c']},
-  {name:'Snow Town',fast:90,note:'Icy roofs: you slide when you stop',gap:[70,100],step:60,sky:['#0c1d36','#264f78','#4f82a6'],far:'#1f4363',body:'#11233a',roof:'#e4f4fc',win:'255,220,150',chim:['#7fa3c4','#ffffff','#5c7f9f']},
-  {name:'Robot Harbour',fast:100,note:'Drones patrol above the roofs',gap:[70,105],step:55,sky:['#1a0f14','#542729','#9c5038'],far:'#3a1c20',body:'#1c1116',roof:'#d9713c',win:'255,190,110',chim:['#b0623f','#ffc48a','#7c3f28']},
-  {name:'Golden Palace',fast:100,note:'Laser gates: jump when they are off',gap:[80,110],step:55,sky:['#0d0d1a','#2a2848','#625372'],far:'#23213a',body:'#171526',roof:'#e8c15a',win:'255,235,160',chim:['#a98a3e','#ffe9a0','#77602a']},
-  {name:'Guard District',fast:100,note:'Guards walk the roofs: jump over them',gap:[75,100],step:55,sky:['#14051a','#4a1030','#8e2b3d'],far:'#35102a',body:'#190a16',roof:'#e0566b',win:'255,190,150',chim:['#9c4a5e','#ffb0ba','#6e3040']},
-  {name:'Thunder Peaks',fast:110,note:'Lightning strikes: move when a ring appears',gap:[75,105],step:55,sky:['#05081a','#1d2244','#47406b'],far:'#171a35',body:'#0c0e1f',roof:'#8f8ce0',win:'200,220,255',chim:['#5f62a8','#c3c6ff','#40437a']},
-  {name:'Red Fortress',fast:120,note:'Guards, lightning and laser gates',gap:[75,105],step:50,sky:['#0d0204','#3d0a10','#7a1f1a'],far:'#2b0a0e',body:'#140507',roof:'#ff7a4d',win:'255,160,120',chim:['#8c3a2c','#ffa98a','#5f2419']},
+  {name:'Storm Night',fast:90,has:'wind',note:'The wind pushes you when you jump',gap:[80,112],step:60,sky:['#061719','#12383a','#2f6156'],far:'#0e2c2e',body:'#081619',roof:'#3f7f79',win:'255,215,130',chim:['#43837f','#93dace','#2c5f5c']},
+  {name:'Snow Town',fast:90,has:'ice',note:'Icy roofs: you slide when you stop',gap:[70,100],step:60,sky:['#0c1d36','#264f78','#4f82a6'],far:'#1f4363',body:'#11233a',roof:'#e4f4fc',win:'255,220,150',chim:['#7fa3c4','#ffffff','#5c7f9f']},
+  {name:'Robot Harbour',fast:100,has:'drones',note:'Drones patrol above the roofs',gap:[70,105],step:55,sky:['#1a0f14','#542729','#9c5038'],far:'#3a1c20',body:'#1c1116',roof:'#d9713c',win:'255,190,110',chim:['#b0623f','#ffc48a','#7c3f28']},
+  {name:'Golden Palace',fast:100,has:'lasers',note:'Laser gates: jump when they are off',gap:[80,110],step:55,sky:['#0d0d1a','#2a2848','#625372'],far:'#23213a',body:'#171526',roof:'#e8c15a',win:'255,235,160',chim:['#a98a3e','#ffe9a0','#77602a']},
+  {name:'Guard District',fast:100,has:'guards',note:'Guards walk the roofs: jump over them',gap:[75,100],step:55,sky:['#14051a','#4a1030','#8e2b3d'],far:'#35102a',body:'#190a16',roof:'#e0566b',win:'255,190,150',chim:['#9c4a5e','#ffb0ba','#6e3040']},
+  {name:'Thunder Peaks',fast:110,has:'storm',note:'Lightning strikes: move when a ring appears',gap:[75,105],step:55,sky:['#05081a','#1d2244','#47406b'],far:'#171a35',body:'#0c0e1f',roof:'#8f8ce0',win:'200,220,255',chim:['#5f62a8','#c3c6ff','#40437a']},
+  {name:'Red Fortress',fast:120,has:'guards storm lasers',note:'Guards, lightning and laser gates',gap:[75,105],step:50,sky:['#0d0204','#3d0a10','#7a1f1a'],far:'#2b0a0e',body:'#140507',roof:'#ff7a4d',win:'255,160,120',chim:['#8c3a2c','#ffa98a','#5f2419']},
+  {name:'Frozen Docks',fast:120,has:'ice drones lasers',pace:1.1,note:'Icy roofs, drones and laser gates',gap:[75,105],step:55,sky:['#04121c','#0f3a4c','#2f7f8c'],far:'#0e2f3d',body:'#081c26',roof:'#bdf0f2',win:'255,210,140',chim:['#4f98a3','#d9ffff','#356d77']},
+  {name:'Gale Heights',fast:120,has:'wind drones storm lasers',pace:1.15,note:'Strong wind, lightning, drones and laser gates',gap:[80,112],step:60,sky:['#0a0d14','#2a3344','#5d6b78'],far:'#1c2430',body:'#0d1219',roof:'#a9bccb',win:'255,225,150',chim:['#64788a','#d5e4ef','#455666']},
+  {name:'Clockwork City',fast:130,has:'drones guards storm lasers',pace:1.25,note:'Drones, fast guards, lightning and laser gates',gap:[80,110],step:55,sky:['#120b04','#40260f','#8a5a24'],far:'#2c1a0b',body:'#170e06',roof:'#d99a3d',win:'255,215,130',chim:['#96642c','#ffd08a','#69441c']},
+  {name:'Glacier Prison',fast:135,has:'ice drones guards storm lasers',pace:1.35,note:'Slippery roofs, and every danger is faster',gap:[80,110],step:55,sky:['#070a24','#1c2f72','#4c74c4'],far:'#16255a',body:'#0a1230',roof:'#cfe0ff',win:'255,200,130',chim:['#5b7cc0','#eef4ff','#3f5a94']},
+  {name:'Moon Vault',fast:140,has:'wind ice drones guards storm lasers',pace:1.5,note:'The last vault: every danger at once',gap:[85,112],step:55,sky:['#020208','#170f38','#3b2a7a'],far:'#130d2e',body:'#080614',roof:'#7fb2ff',win:'160,205,255',chim:['#4a5fb0','#b8d4ff','#323f7c']},
 ];
 const SIGNS=[['HOTEL','#ff6fb1'],['CAFE','#7df0ff'],['CINEMA','#ffe066'],['NOODLES','#ff9a5c'],['ARCADE','#9effc8'],['OPEN','#ff6fb1']];
-let level=1;const LV=()=>LEVELS[level-1];
+let level=1;const LV=()=>LEVELS[level-1],has=k=>!!LV().has&&LV().has.split(' ').includes(k),pace=()=>LV().pace||1;
 let endless=false,lasers=[],guards=[];
-const moonTier=()=>Math.floor((level-1)/3),hasGuards=()=>level===7||level===9,hasStorm=()=>level>=8;
-// each moon has 30 pieces: levels 1 to 3 steal the first, 4 to 6 the golden one, 7 to 9 the red one
-const moonEnd=()=>endless?Infinity:30*(moonTier()+1),taken=()=>endless?G.banked%30:G.banked-30*moonTier();
+// levels 1 to 3 steal the first moon, 4 to 6 the golden one, 7 to 9 the red one (30 pieces each), 10 to 14 the big blue one (50 pieces)
+const MOONS=[
+  {end:30,col:'#f6efd2',glow:'200,240,255',ga:0.8,shard:'#b9dcf2',rise:''},
+  {end:60,col:'#ffcf6b',glow:'255,215,110',ga:0.85,shard:'#ffc94d',rise:'A golden moon rises. Steal it too!'},
+  {end:90,col:'#ff8266',glow:'255,120,100',ga:0.9,shard:'#ff6b57',rise:'A blood-red moon rises. Steal it too!'},
+  {end:140,col:'#7db8ff',glow:'80,150,255',ga:0.9,shard:'#3f8cff',rise:'A giant blue moon rises. Five more levels!'},
+];
+const moonTier=()=>Math.min(3,Math.floor((level-1)/3)),moonStart=()=>moonTier()?MOONS[moonTier()-1].end:0;
+const moonEnd=()=>endless?Infinity:MOONS[moonTier()].end,moonSize=()=>endless?GOAL:moonEnd()-moonStart(),taken=()=>endless?G.banked%GOAL:G.banked-moonStart();
 let buildings=[],chimneys=[],solids=[],stars=[],farSky=[];
 function genCity(){
   buildings=[];chimneys=[];let x=-10,prev=410;
@@ -197,13 +210,13 @@ function genCity(){
       const h=Math.round(rnd(30,44));chimneys.push({x:cx-10,y:b.y-h,w:20,h,b:i});
     }
   });
-  lasers=level===6||level===9?buildings.slice(1).map((b,i)=>{const a=buildings[i];return {x:(a.x+a.w+b.x)/2,top:Math.min(a.y,b.y)-130,ph:i*1.3};}).filter((_,i)=>i%2===0):[];
+  lasers=has('lasers')?buildings.slice(1).map((b,i)=>{const a=buildings[i];return {x:(a.x+a.w+b.x)/2,top:Math.min(a.y,b.y)-130,ph:i*1.3};}).filter((_,i)=>i%2===0):[];
   if(level===2)buildings.forEach((b,i)=>{b.sign=SIGNS[i%SIGNS.length];});
   solids=buildings.concat(chimneys);
   // each guard walks a stretch of roof that is free of chimneys
   guards=[];
   // two guards in every guard level, on alternating roofs where there is room
-  if(hasGuards())for(const i of [1,3,5,2,4,6]){
+  if(has('guards'))for(const i of [1,3,5,2,4,6]){
     const b=buildings[i];if(!b||guards.length>=2)continue;
     const cuts=[Math.max(b.x,0)+8];for(const c of chimneys.filter(c=>c.b===i).sort((p,q)=>p.x-q.x))cuts.push(c.x-10,c.x+c.w+10);cuts.push(Math.min(b.x+b.w,W)-8);
     let best=null;for(let k=0;k<cuts.length;k+=2){const a=cuts[k],z=cuts[k+1];if(z-a>=30&&(!best||z-a>best[1]-best[0]))best=[a,z];}
@@ -231,7 +244,7 @@ function setupLights(){
 }
 function addDrones(){
   G.lights=G.lights.filter(l=>!l.drone);
-  if(level===5)for(const i of [0,1])G.lights.push({drone:true,ox:W*(0.27+0.46*i),oy:225,mid:W*(0.27+0.46*i),speed:0.42*diff().speed,phase:i*2,center:Math.PI/2,amp:0,a:Math.PI/2,hw:0.17,lock:0,on:true,alpha:0,heat:0.8});
+  if(has('drones'))for(const i of [0,1])G.lights.push({drone:true,ox:W*(0.27+0.46*i),oy:225,mid:W*(0.27+0.46*i),speed:0.42*diff().speed*pace(),phase:i*2,center:Math.PI/2,amp:0,a:Math.PI/2,hw:0.17,lock:0,on:true,alpha:0,heat:0.8});
 }
 function newGame(n=1){
   level=n;genCity();
@@ -265,25 +278,26 @@ function startBoss(n){
   const d=diff(),x=G.p.x<W/2?W-60:60,hp=d.hp+2*(n-1)+(endless?Math.floor(G.round/3)-1:0);
   refundShots();G.hinted=false;G.boss={hp,max:hp,n,netT:5,canT:1,down:0};
   Object.assign(G,{lives:maxLives(),susp:0,events:[],banner:null,shards:[],stash:null,shots:[],cans:[],nets:[],bossMsg:''});
-  G.lights=[x,W-x,W/2].slice(0,n).map((ox,i)=>({ox,row:i,oy:blimpY()+20,center:Math.PI/2,amp:0,speed:0,phase:i*6.283/n,a:Math.PI/2,hw:[0.09,0.07,0.055][n-1],lock:0,on:true,alpha:0,blimp:true,heli:true,chase:[1,0.68,0.5][n-1],heat:[1,0.8,0.65][n-1]}));
+  G.lights=[x,W-x,n>3?W*0.35:W/2,W*0.65].slice(0,n).map((ox,i)=>({ox,row:i,oy:blimpY()+20,center:Math.PI/2,amp:0,speed:0,phase:i*6.283/n,a:Math.PI/2,hw:[0.09,0.07,0.055,0.048][n-1],lock:0,on:true,alpha:0,blimp:true,heli:true,chase:[1,0.68,0.5,0.42][n-1],heat:[1,0.8,0.65,0.55][n-1]}));
   G.strikes=[];
   giveCover(3);state='level';stateT=0;sfx.level();sfx.thunder();
 }
 // the first helicopter leads on to the golden moon, endless mode carries on, and the final boss ends the game
 function endBoss(){
   const n=G.boss.n,win=diff().win;
-  if(n===3&&!endless){endGame('win');return;}
+  if(n===4&&!endless){endGame('win');return;}
   save.coins+=win;G.earned+=win;persist();
-  G.bossMsg=(n>1?'Helicopters':'Helicopter')+' beaten!   +'+(win+(G.boss.first?[40,80,150][n-1]:0))+' coins';
+  G.bossMsg=(n>1?'Helicopters':'Helicopter')+' beaten!   +'+(win+(G.boss.first?[40,80,150,200][n-1]:0))+' coins';
   G.boss=null;G.starMsg=null;G.grace=1.5;
   enterLevel(endless?nextCity():3*n+1);setupLights();
 }
-function nextCity(){let n;do n=1+Math.floor(Math.random()*LEVELS.length);while(n===level);return n;}
+// endless mode visits levels 1 to 9, and the harder cities once they have been reached
+function nextCity(){let n;do n=1+Math.floor(Math.random()*Math.max(9,save.reach));while(n===level);return n;}
 function updateBoss(dt){
   const b=G.boss,p=G.p,d=diff(),hs=G.lights;
   if(b.down>0){b.down-=dt;for(const l of hs){l.ox+=dt*190*b.dir;l.oy-=dt*70;if(Math.random()<dt*30)burst(l.ox,l.oy-20,2,'#5b618a',60,0.9,6);}if(b.down<=0)endBoss();return;}
   for(const l of hs){
-    const want=clamp(p.x+[190,230,260][b.n-1]*Math.sin(G.t*0.5+l.phase),70,W-70),sp=(l.blind>0?30:75)*d.speed;
+    const want=clamp(p.x+[190,230,260,280][b.n-1]*Math.sin(G.t*0.5+l.phase),70,W-70),sp=(l.blind>0?30:75)*d.speed;
     l.ox+=clamp(want-l.ox,-sp*dt,sp*dt);l.oy=blimpY()+20+Math.sin(G.t*2+l.phase)*5+l.row*24+(l.blind>0?Math.sin(G.t*11)*6:0);
   }
   const l=hs.find(l=>!(l.blind>0)&&l.alpha>=1);
@@ -302,7 +316,7 @@ function updateBoss(dt){
 function hitBoss(l){
   const b=G.boss;b.hp--;l.blind=l.blind0=3;
   if(b.hp>0){ftext(clamp(l.ox,70,W-70),l.oy+52,'Hit! '+b.hp+' to go','#9effc8');return;}
-  b.down=2.4;b.dir=l.ox<W/2?1:-1;for(const h of G.lights)h.on=false;const id=['boss','boss2','boss3'][b.n-1],pay=[40,80,150][b.n-1];G.nets=[];G.cans=[];G.stuck=0;G.grace=99;G.susp=0;b.first=!endless&&!save[id];
+  b.down=2.4;b.dir=l.ox<W/2?1:-1;for(const h of G.lights)h.on=false;const id=['boss','boss2','boss3','boss4'][b.n-1],pay=[40,80,150,200][b.n-1];G.nets=[];G.cans=[];G.stuck=0;G.grace=99;G.susp=0;b.first=!endless&&!save[id];
   if(b.first){save[id]=1;save.coins+=pay;G.earned+=pay;persist();}
   banner(b.n>1?'The helicopters are flying away!':'The helicopter is flying away!');sfx.bank(5);
 }
@@ -330,7 +344,7 @@ function spawnShard(){
     G.shards.push({x,y,t:0,sx:800,sy:95,bob:rnd(0,6)});return;
   }
 }
-function moonR(){return 58*Math.sqrt(Math.max(0.04,(GOAL-taken())/GOAL));}
+function moonR(){return 58*Math.sqrt(Math.max(0.04,1-taken()/moonSize()));}
 
 function burst(x,y,n,col,sp=180,life=0.6,size=3){for(let i=0;i<n;i++){const a=rnd(0,6.28),v=rnd(0.3,1)*sp;G.parts.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v-40,life,max:life,col,size});}}
 function ftext(x,y,s,col){G.texts.push({x,y,s,col,life:1.2});}
@@ -448,12 +462,12 @@ function hurt(t,n,col){G.susp+=n;G.unseenT=0;G.zap=1;sfx.spot();burst(G.p.x,G.p.
 function updateDangers(dt){
   const p=G.p,d=diff(),safe=G.cover||G.grace||G.zap;
   for(const q of guards){
-    q.x+=q.dir*38*d.speed*dt;if(q.x>q.z){q.x=q.z;q.dir=-1;}if(q.x<q.a){q.x=q.a;q.dir=1;}
+    q.x+=q.dir*38*d.speed*pace()*dt;if(q.x>q.z){q.x=q.z;q.dir=-1;}if(q.x<q.a){q.x=q.a;q.dir=1;}
     if(!safe&&Math.abs(p.x-q.x)<13&&p.y>q.y-20&&p.y-p.h<q.y){p.vx=p.x<q.x?-320:320;p.vy=-330;p.ground=false;hurt('Guard!',Math.round(20*d.heat),'#ff8a8a');return;}
   }
-  if(!hasStorm())return;
+  if(!has('storm'))return;
   G.strikeT-=dt;
-  if(G.strikeT<=0){G.strikeT=rnd(3.8,5.2)/d.speed;G.strikes.push({x:clamp(p.x+p.vx*0.35,12,W-12),warn:1.15,t:0.25});}
+  if(G.strikeT<=0){G.strikeT=rnd(3.8,5.2)/d.speed/pace();G.strikes.push({x:clamp(p.x+p.vx*0.35,12,W-12),warn:1.15,t:0.25});}
   for(let i=G.strikes.length-1;i>=0;i--){const q=G.strikes[i];
     if(q.warn>0){q.warn-=dt;if(q.warn<=0){sfx.thunder();G.shake=reduce?0:5;if(!safe&&Math.abs(p.x-q.x)<28){G.stuck=0.6;p.vx=0;hurt('Lightning!',Math.round(22*d.heat),'#bfe3ff');}}}
     else{q.t-=dt;if(q.t<=0)G.strikes.splice(i,1);}
@@ -471,15 +485,15 @@ function update(dt){
   if(G.stuck>0)p.buffer=0;
   const wantCrouch=K.crouch()&&p.ground;
   if(wantCrouch!==p.crouch){p.crouch=wantCrouch;p.h=p.crouch?15:26;}
-  const sp=p.crouch?120:275*(1+0.08*up('shoes')),acc=p.ground?(level===4?(dir?1300:420):2600):1700;
+  const sp=p.crouch?120:275*(1+0.08*up('shoes')),acc=p.ground?(has('ice')?(dir?1300:420):2600):1700;
   const tv=dir*sp;p.vx+=clamp(tv-p.vx,-acc*dt,acc*dt);if(dir)p.face=dir;
   p.coyote=p.ground?(touchMode?0.15:0.1):p.coyote-dt;p.buffer-=dt;p.boost=Math.max(0,(p.boost||0)-dt);
   if(p.buffer>0&&p.coyote>0){p.vy=-650;p.boost=touchMode?0.24:0;p.buffer=0;p.coyote=0;p.ground=false;p.crouch=false;p.h=26;sfx.jump();burst(p.x,p.y,5,'#8b93c9',60,0.3,2);}
   else if(p.buffer>0&&!p.ground&&up('jump')&&!p.air2){p.air2=true;p.vy=-580;p.boost=touchMode?0.2:0;p.buffer=0;sfx.jump();burst(p.x,p.y,9,'#8fe9ff',90,0.35,2.5);}
   p.vy+=(p.vy<0&&!K.jump()&&!p.boost?3600:1800)*dt;p.vy=Math.min(p.vy,900);
-  if(level===3){
+  if(has('wind')){
     G.wind=42*Math.sin(G.t*0.55);
-    G.bolt=Math.max(0,G.bolt-dt);G.boltT-=dt;if(G.boltT<=0){G.boltT=rnd(8,13);G.bolt=0.9;sfx.thunder();}
+    G.bolt=Math.max(0,G.bolt-dt);if(!has('storm'))G.boltT-=dt;if(G.boltT<=0){G.boltT=rnd(8,13);G.bolt=0.9;sfx.thunder();}
   }
   // move x
   const mv=p.vx+(p.ground?0:G.wind);
@@ -608,7 +622,7 @@ function drawTowers(th){
 let SX=20;
 function drawWorld(){
   SX=view.portrait?20:Math.ceil(view.x/view.s)+20;
-  const g=G,dark=clamp(taken()/GOAL,0,1),gold=!endless&&moonTier()===1,red=!endless&&moonTier()===2,t=g.t;
+  const g=G,dark=clamp(taken()/moonSize(),0,1),moon=MOONS[endless?0:moonTier()],t=g.t;
   const sky=ctx.createLinearGradient(0,0,0,H);const th=LV();th.sky.forEach((c,i)=>sky.addColorStop([0,0.6,1][i],c));
   ctx.fillStyle=sky;ctx.fillRect(-SX,-20,W+2*SX,H+40);
   for(const s of stars){ctx.globalAlpha=(0.35+0.5*dark)*(0.6+0.4*Math.sin(t*2+s[3]));ctx.fillStyle='#fff';ctx.fillRect(s[0],s[1],s[2],s[2]);}
@@ -617,7 +631,7 @@ function drawWorld(){
   const mr=moonR(),mx=800,my=95;
   const halo=ctx.createRadialGradient(mx,my,mr*0.5,mx,my,mr*3);halo.addColorStop(0,'rgba(255,245,210,0.35)');halo.addColorStop(1,'rgba(255,245,210,0)');
   ctx.fillStyle=halo;ctx.beginPath();ctx.arc(mx,my,mr*3,0,7);ctx.fill();
-  ctx.fillStyle=red?'#ff8266':gold?'#ffcf6b':'#f6efd2';ctx.beginPath();ctx.arc(mx,my,mr,0,7);ctx.fill();
+  ctx.fillStyle=moon.col;ctx.beginPath();ctx.arc(mx,my,mr,0,7);ctx.fill();
   ctx.fillStyle='rgba(200,190,160,0.55)';[[-0.3,-0.2,0.22],[0.35,0.1,0.15],[-0.05,0.4,0.18],[0.2,-0.45,0.1]].forEach(c=>{ctx.beginPath();ctx.arc(mx+c[0]*mr,my+c[1]*mr,c[2]*mr,0,7);ctx.fill();});
   if(taken()>0){ctx.strokeStyle='rgba(60,60,110,0.8)';ctx.lineWidth=1.5;ctx.beginPath();for(let i=0;i<Math.min(6,1+taken()/5);i++){const a=i*1.3;ctx.moveTo(mx,my);ctx.lineTo(mx+Math.cos(a)*mr*0.6,my+Math.sin(a)*mr*0.6);ctx.lineTo(mx+Math.cos(a+0.3)*mr,my+Math.sin(a+0.3)*mr);}ctx.stroke();}
   // far skyline
@@ -625,7 +639,7 @@ function drawWorld(){
   // darkness grows as the moon disappears
   ctx.fillStyle='rgba(3,3,15,'+(dark*0.45)+')';ctx.fillRect(-SX,-20,W+2*SX,H+40);
   // one soft glow, never a strobe
-  if(level===3&&g.bolt>0&&!reduce){ctx.fillStyle='rgba(205,235,225,'+(0.2*Math.sin(Math.PI*g.bolt/0.9))+')';ctx.fillRect(-SX,-20,W+2*SX,H+40);}
+  if(has('wind')&&g.bolt>0&&!reduce){ctx.fillStyle='rgba(205,235,225,'+(0.2*Math.sin(Math.PI*g.bolt/0.9))+')';ctx.fillRect(-SX,-20,W+2*SX,H+40);}
   // buildings
   for(const b of buildings){
     ctx.fillStyle=th.body;ctx.fillRect(b.x,b.y,b.w,b.h);
@@ -637,7 +651,7 @@ function drawWorld(){
       ctx.fillStyle='#12061f';rr(cx-sw/2,y-13,sw,26,6);ctx.fill();ctx.strokeStyle=col;ctx.lineWidth=2;ctx.stroke();ctx.fillStyle=col;ctx.fillText(txt,cx,y+6);}
   }
   for(const c of chimneys){ctx.fillStyle=th.chim[0];ctx.fillRect(c.x,c.y,c.w,c.h);ctx.fillStyle=th.chim[1];ctx.fillRect(c.x-3,c.y,c.w+6,6);ctx.fillStyle=th.chim[2];for(let yy=c.y+12;yy<c.y+c.h;yy+=9)ctx.fillRect(c.x,yy,c.w,1.5);}
-  if(level===4){ctx.fillStyle='#f4fbff';for(const b of buildings){ctx.fillRect(b.x-3,b.y,b.w+6,4);for(let i=0;i<b.w-8;i+=17){const h=5+(i*7%9);ctx.beginPath();ctx.moveTo(b.x+i,b.y+4);ctx.lineTo(b.x+i+7,b.y+4);ctx.lineTo(b.x+i+3.5,b.y+4+h);ctx.closePath();ctx.fill();}}}
+  if(has('ice')){ctx.fillStyle='#f4fbff';for(const b of buildings){ctx.fillRect(b.x-3,b.y,b.w+6,4);for(let i=0;i<b.w-8;i+=17){const h=5+(i*7%9);ctx.beginPath();ctx.moveTo(b.x+i,b.y+4);ctx.lineTo(b.x+i+7,b.y+4);ctx.lineTo(b.x+i+3.5,b.y+4+h);ctx.closePath();ctx.fill();}}}
   if(!g.boss)for(const q of lasers){
     const c=laserCycle(q),on=c<1.2,soon=c>3;
     ctx.fillStyle='#8a7440';ctx.fillRect(q.x-8,q.top-8,16,8);ctx.fillStyle=on?'#ff4a4a':soon?'#ffb347':'#5fe39a';ctx.beginPath();ctx.arc(q.x,q.top-12,4,0,7);ctx.fill();
@@ -674,11 +688,11 @@ function drawWorld(){
   // shards
   for(const s of g.shards){
     const e=1-Math.pow(1-s.t,3),x=s.sx+(s.x-s.sx)*e,y=s.sy+(s.y-s.sy)*e-Math.sin(e*Math.PI)*60+(s.t>=1?Math.sin(s.bob)*3:0);
-    const gl=ctx.createRadialGradient(x,y,1,x,y,18);gl.addColorStop(0,red?'rgba(255,120,100,0.9)':gold?'rgba(255,215,110,0.85)':'rgba(200,240,255,0.8)');gl.addColorStop(1,red?'rgba(255,120,100,0)':gold?'rgba(255,215,110,0)':'rgba(200,240,255,0)');
+    const gl=ctx.createRadialGradient(x,y,1,x,y,18);gl.addColorStop(0,'rgba('+moon.glow+','+moon.ga+')');gl.addColorStop(1,'rgba('+moon.glow+',0)');
     ctx.fillStyle=gl;ctx.beginPath();ctx.arc(x,y,18,0,7);ctx.fill();
     ctx.save();ctx.translate(x,y);ctx.rotate(Math.sin(s.bob*0.7)*0.4);
     ctx.fillStyle='#f4fbff';ctx.beginPath();ctx.moveTo(0,-9);ctx.lineTo(6,-1);ctx.lineTo(2,8);ctx.lineTo(-6,2);ctx.closePath();ctx.fill();
-    ctx.fillStyle=red?'#ff6b57':gold?'#ffc94d':'#b9dcf2';ctx.beginPath();ctx.moveTo(0,-9);ctx.lineTo(6,-1);ctx.lineTo(0,1);ctx.closePath();ctx.fill();ctx.restore();
+    ctx.fillStyle=moon.shard;ctx.beginPath();ctx.moveTo(0,-9);ctx.lineTo(6,-1);ctx.lineTo(0,1);ctx.closePath();ctx.fill();ctx.restore();
   }
   if(g.cover>0){
     const p=g.p,y=p.y-p.h/2,ending=g.cover<1;
@@ -718,11 +732,11 @@ function drawWorld(){
     if(g.stuck>0)drawNet(g.p.x,g.p.y-g.p.h/2);
   }
   for(const q of g.shots)bombIcon(q.x,q.y,7);
-  if(level===3){ // rain leans with the wind
+  if(has('wind')){ // rain leans with the wind
     const sl=g.wind*0.14;ctx.strokeStyle='rgba(190,230,225,0.3)';ctx.lineWidth=1.2;ctx.beginPath();
     for(let i=0;i<90;i++){const y=((i*137.5+t*620)%(H+40))-20,x=((i*263.7+y*sl*0.07)%W+W)%W;ctx.moveTo(x,y);ctx.lineTo(x+sl,y+14);}
     ctx.stroke();}
-  if(level===4){ctx.fillStyle='rgba(255,255,255,0.75)';for(let i=0;i<70;i++){const y=((i*91.3+t*(38+i%5*9))%(H+20))-10,x=((i*173.9+Math.sin(t*0.8+i)*22)%W+W)%W,z=1.5+i%3;ctx.fillRect(x,y,z,z);}}
+  if(has('ice')){ctx.fillStyle='rgba(255,255,255,0.75)';for(let i=0;i<70;i++){const y=((i*91.3+t*(38+i%5*9))%(H+20))-10,x=((i*173.9+Math.sin(t*0.8+i)*22)%W+W)%W,z=1.5+i%3;ctx.fillRect(x,y,z,z);}}
   // particles + text
   for(const q of g.parts){ctx.globalAlpha=q.life/q.max;ctx.fillStyle=q.col;ctx.fillRect(q.x-q.size/2,q.y-q.size/2,q.size,q.size);}
   ctx.globalAlpha=1;
@@ -797,7 +811,7 @@ function drawHUD(){
   const bt='× '+g.bombs;ctx.font='bold '+Math.round(18*u)+'px '+FONT;ctx.fillStyle=g.bombs?'#fff':'#ff8a8a';ctx.fillText(bt,bx+14*u,hy+2*u);
   if(!showTouch()&&g.bombs){const w=ctx.measureText(bt).width;ctx.font='bold '+Math.round(13*u)+'px '+FONT;ctx.fillStyle='#ffd166';ctx.fillText('press B',bx+22*u+w,hy+6*u);}
   ctx.font='bold '+Math.round(14*u)+'px '+FONT;ctx.fillStyle='#cdeeff';
-  ctx.fillText(g.boss?(g.boss.n>1?'Helicopters: ':'Helicopter: ')+g.boss.hp+(g.boss.hp===1?' hit':' hits')+' to go':(endless?'Endless   Pieces '+g.banked:'Level '+level+'   Moon '+taken()+'/30')+'   Sack '+g.carried+(g.carried?' (+'+10*g.carried*g.carried+')':''),lx,hy+26*u);
+  ctx.fillText(g.boss?(g.boss.n>1?'Helicopters: ':'Helicopter: ')+g.boss.hp+(g.boss.hp===1?' hit':' hits')+' to go':(endless?'Endless   Pieces '+g.banked:'Level '+level+'   Moon '+taken()+'/'+moonSize())+'   Sack '+g.carried+(g.carried?' (+'+10*g.carried*g.carried+')':''),lx,hy+26*u);
   for(let i=0;i<maxLives();i++)heart(lx+8*u+i*21*u,hy+53*u,7*u,i<g.lives);
   const mx0=lx+(17+21*maxLives())*u;coin(mx0,hy+53*u,7*u);ctx.fillStyle='#ffd166';ctx.fillText(save.coins,mx0+12*u,hy+46*u);
   // alert meter
@@ -859,7 +873,7 @@ function buy(i){
   else{save.coins-=c;save.up[it.id]=n+1;persist();shopMsg=it.name+' bought!';sfx.bank(1);}
 }
 function drawMenu(){
-  const tall=view.portrait,VW=tall?390:860,VH=tall?712:530,mid=VW/2;
+  const tall=view.portrait,VW=tall?390:860,VH=tall?856:530,mid=VW/2;
   screenBox(VW,VH,0.74);
   label('MOONLIFT',mid+3,(tall?62:44)+3,54,'#3b1f60');label('MOONLIFT',mid,tall?62:44,54,'#f6efd2');
   label('Steal the moon, piece by piece.',mid,tall?112:90,16,'#cdeeff','center',false);
@@ -868,7 +882,7 @@ function drawMenu(){
   DKEYS.forEach((k,i)=>uiBtn(dx+i*(dw+gap),y,dw,44,DIFFS[k].name,'',{on:save.diff===k,act:()=>pickDiff(k)}));
   label(diff().note,mid,y+61,14,'#ffe28a','center',false);
   y+=tall?80:80;
-  const cols=tall?3:5,lw=tall?114:126,x0=mid-(lw*cols+gap*(cols-1))/2;
+  const cols=tall?3:7,lw=tall?114:112,x0=mid-(lw*cols+gap*(cols-1))/2;
   LEVELS.forEach((l,i)=>{const X=x0+(i%cols)*(lw+gap),Y=y+Math.floor(i/cols)*72,open=i<save.reach;
     uiBtn(X,Y,lw,64,'Level '+(i+1),open?l.name:'Locked',{on:save.start===i+1,off:!open,act:()=>pickStart(i+1)});
     if(open){ctx.font='bold 16px '+FONT;drawBits(starBits(save.stars[i]),X+lw/2+2,Y+52);}});
@@ -957,7 +971,7 @@ function drawHelp(){
   const controls=touchMode?[[['◀','▶'],'Run'],[['▲'],'Jump (hold: higher)'],[['▼'],'Crouch and hide'],[['bomb'],'Throw a soot bomb'],[['II'],'Pause'],[['♪'],'Sound on or off']]
     :[[['←','→','A','D'],'Run'],[['Space','W','↑'],'Jump (hold: higher)'],[['↓','X'],'Crouch and hide'],[['B'],'Throw a soot bomb'],[['P'],'Pause'],[['M'],'Sound on or off']];
   const rules=[['piece','Grab the glowing moon pieces.'],['sack','Touch the sack under the kite to deliver.','10 pieces finish a level.'],['light','Stay out of the lights. If the alert bar','fills up, you are caught.'],
-    ['hide','Hide in the shadow of a chimney.'],['cover','Deliver 2 or more at once: the lights','can\'t see you for 3 seconds.'],['bomb','Deliver 3 or more: you also get a bomb.','It blacks out the light chasing you.'],['life','You have 3 lives. Every delivery earns','coins. The best upgrades need stars too.'],['star','Win 3 stars on each level. After levels 3,','6 and 9, bomb the police helicopters.']];
+    ['hide','Hide in the shadow of a chimney.'],['cover','Deliver 2 or more at once: the lights','can\'t see you for 3 seconds.'],['bomb','Deliver 3 or more: you also get a bomb.','It blacks out the light chasing you.'],['life','You have 3 lives. Every delivery earns','coins. The best upgrades need stars too.'],['star','Win 3 stars on each level. After levels 3,','6, 9 and 14, bomb the police helicopters.']];
   const step=tall?44:52,cx=tall?20:36,lx=cx+(touchMode?92:152);
   controls.forEach(([caps,label],i)=>{const y=84+i*step;let x=cx;for(const c of caps)x+=(touchMode?touchCap:keyCap)(x,y,c);
     ctx.textAlign='left';ctx.fillStyle='#ffe28a';ctx.font='bold 16px '+FONT;ctx.fillText(label,lx,y);});
@@ -990,11 +1004,11 @@ function draw(dt=1/60){
   else if(state==='shop')drawShop();
   else if(state==='help')drawHelp();
   else if(state==='paused')panel([['PAUSED',48,'#f6efd2'],[touchMode?'':'H how to play',15,'#ffe28a']],[['Resume',key('P'),togglePause,true],['Menu','End this game',toMenu]]);
-  else if(state==='level'&&G.boss)panel([[['POLICE HELICOPTER!','TWO HELICOPTERS!','THREE HELICOPTERS!'][G.boss.n-1],44,'#ff7b7b'],...starLines(),['',4,'#fff'],[endless?'Beat it to keep going!':['You have the whole moon. Now escape!','You have the golden moon. Now escape!','You have the red moon. One last escape!'][G.boss.n-1],17,'#cdeeff',''],['Grab bombs from the roofs and hit '+(G.boss.n>1?'them ':'it ')+G.boss.max+' times.',17,'#ffe28a'],['Keep moving, and dodge the nets. Lives refilled.',15,'#9effc8','']]);
-  else if(state==='level')panel([...starLines(),[G.bossMsg,18,'#ffd166'],[endless?'ROUND '+(G.round+1):'LEVEL '+level,56,'#f6efd2'],[LV().name,30,'#ffe28a'],['',4,'#fff'],[LV().note,17,'#cdeeff',''],[!endless&&G.bossMsg?(moonTier()===2?'A blood-red moon rises. One more!':'A golden moon rises. Steal it too!'):'',17,'#ffcf6b'],['Alert cleared, and one more soot bomb',15,'#9effc8',''],[G.unlocked?'You can start from here next time':'',15,'#ffd166']]);
+  else if(state==='level'&&G.boss)panel([[['POLICE HELICOPTER!','TWO HELICOPTERS!','THREE HELICOPTERS!','FOUR HELICOPTERS!'][G.boss.n-1],44,'#ff7b7b'],...starLines(),['',4,'#fff'],[endless?'Beat it to keep going!':['You have the whole moon. Now escape!','You have the golden moon. Now escape!','You have the red moon. Now escape!','You have the blue moon. One last escape!'][G.boss.n-1],17,'#cdeeff',''],['Grab bombs from the roofs and hit '+(G.boss.n>1?'them ':'it ')+G.boss.max+' times.',17,'#ffe28a'],['Keep moving, and dodge the nets. Lives refilled.',15,'#9effc8','']]);
+  else if(state==='level')panel([...starLines(),[G.bossMsg,18,'#ffd166'],[endless?'ROUND '+(G.round+1):'LEVEL '+level,56,'#f6efd2'],[LV().name,30,'#ffe28a'],['',4,'#fff'],[LV().note,17,'#cdeeff',''],[!endless&&G.bossMsg?MOONS[moonTier()].rise:'',17,'#ffcf6b'],['Alert cleared, and one more soot bomb',15,'#9effc8',''],[G.unlocked?'You can start from here next time':'',15,'#ffd166']]);
   else if(state==='busted')panel([['CAUGHT!',52,'#ff7b7b'],[G.lives===1?'Last life!':G.lives+' lives left',26,'#ffe28a'],[G.lost?'You dropped '+G.lost+(G.lost>1?' pieces':' piece'):'Get ready',16,'#cdeeff','']]);
-  else if(state==='over')panel([['CAUGHT!',54,'#ff7b7b'],[endless?'You stole '+G.banked+' pieces in round '+(G.round+1):'Score '+G.score+'   ·   Level '+level+'   ·   Moon '+taken()+'/30',18,'#ffe28a'],[endless?(G.newEndless?'New endless record!':'Endless record: '+save.endless+' pieces'):(G.newBest?'New best! ':'Best on '+diff().name+': ')+best(),15,'#9effc8'],[money,17,'#ffd166']],ends);
-  else if(state==='win')panel([['THREE MOONS ARE YOURS',38,'#f6efd2'],['You escaped three helicopters on '+diff().name+'!',16,'#cdeeff',''],['Stars '+totalStars()+'/'+ALLSTARS+(G.boss&&G.boss.first?'   ·   ★ Final boss star!':''),18,'#ffd166'],['Score '+G.score+(G.bonus?'  (speed bonus +'+G.bonus+')':''),18,'#ffe28a'],['Time '+G.t.toFixed(1)+'s   ·   '+(G.newBest?'New best!':'Best: '+best()),15,'#9effc8'],[money,17,'#ffd166']],ends);
+  else if(state==='over')panel([['CAUGHT!',54,'#ff7b7b'],[endless?'You stole '+G.banked+' pieces in round '+(G.round+1):'Score '+G.score+'   ·   Level '+level+'   ·   Moon '+taken()+'/'+moonSize(),18,'#ffe28a'],[endless?(G.newEndless?'New endless record!':'Endless record: '+save.endless+' pieces'):(G.newBest?'New best! ':'Best on '+diff().name+': ')+best(),15,'#9effc8'],[money,17,'#ffd166']],ends);
+  else if(state==='win')panel([['FOUR MOONS ARE YOURS',38,'#f6efd2'],['You escaped four helicopters on '+diff().name+'!',16,'#cdeeff',''],['Stars '+totalStars()+'/'+ALLSTARS+(G.boss&&G.boss.first?'   ·   ★ Final boss star!':''),18,'#ffd166'],['Score '+G.score+(G.bonus?'  (speed bonus +'+G.bonus+')':''),18,'#ffe28a'],['Time '+G.t.toFixed(1)+'s   ·   '+(G.newBest?'New best!':'Best: '+best()),15,'#9effc8'],[money,17,'#ffd166']],ends);
   drawButtons();
 }
 
