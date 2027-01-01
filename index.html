@@ -1052,7 +1052,10 @@ installBtn.addEventListener('click',()=>{
 // only on a real website: Game Studio's locked-down window and a double-clicked file can't use these
 if(location.protocol.startsWith('http')&&self.origin!=='null'){
   for(const [rel,href] of [['manifest','manifest.webmanifest'],['apple-touch-icon','apple-touch-icon.png'],['icon','icon-192.png']]){const l=document.createElement('link');l.rel=rel;l.href=href;document.head.appendChild(l);}
-  if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+  // saves the game for offline play; updateViaCache makes new versions arrive on the next visit
+  if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js',{scope:'./',updateViaCache:'none'}).catch(()=>{});
+  // ask the browser not to clear the saved game when space runs low (installed apps usually get this)
+  if(navigator.storage&&navigator.storage.persist)navigator.storage.persisted().then(p=>p||navigator.storage.persist()).catch(()=>{});
 }
 // ---------- sideways play on phones ----------
 const rotateBox=document.getElementById('rotate'),goWide=document.getElementById('goWide');
